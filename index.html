@@ -2,86 +2,72 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<meta name="theme-color" content="#090909">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#000000">
 <title>Open me</title>
 <style>
-  * { box-sizing: border-box; }
-  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#090909; }
-  body { display:grid; place-items:center; font-family: Georgia, "Times New Roman", serif; color:#f5eee7; }
-  #intro { position:absolute; inset:0; display:grid; place-items:center; z-index:2; background:radial-gradient(ellipse at center,#211c1b 0%,#090909 68%); transition:opacity 1s ease, visibility 1s ease; }
-  #open { border:1px solid rgba(255,255,255,.42); color:#f8eee7; background:rgba(255,255,255,.045); padding:17px 34px; border-radius:999px; font:italic 26px Georgia,serif; letter-spacing:.5px; cursor:pointer; box-shadow:0 0 35px rgba(255,255,255,.07); animation:breathe 2.4s ease-in-out infinite; -webkit-tap-highlight-color:transparent; }
-  #open:active { transform:scale(.96); }
-  @keyframes breathe { 0%,100%{box-shadow:0 0 20px rgba(255,255,255,.04)} 50%{box-shadow:0 0 42px rgba(255,255,255,.16)} }
-  #stage { position:absolute; inset:0; display:grid; place-items:center; opacity:0; transition:opacity 1s ease; overflow:hidden; }
-  #photo { display:block; width:min(100vw, 62vh); height:min(100vh, 161.3vw); object-fit:contain; transform:scale(1); transform-origin:50% 50%; }
-  #stage.zoom #photo { animation:zoomIn 4.8s cubic-bezier(.2,.72,.18,1) forwards; }
-  @keyframes zoomIn { from {transform:scale(1)} to {transform:scale(2.25)} }
-  canvas { position:absolute; inset:0; width:100%; height:100%; }
-  @media (max-aspect-ratio: 3/4) { #photo { width:100vw; height:100vh; object-fit:contain; } }
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
+body{font-family:Georgia,"Times New Roman",serif;color:#fff}
+#intro{position:fixed;inset:0;display:grid;place-items:center;background:#000;z-index:3;transition:opacity 1.2s ease}
+#open{appearance:none;border:1px solid rgba(255,255,255,.38);background:transparent;color:#f4f4f4;border-radius:999px;padding:16px 36px;font:italic 25px Georgia,serif;letter-spacing:.4px;cursor:pointer;box-shadow:0 0 28px rgba(255,255,255,.08);animation:pulse 2.2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 38px rgba(255,255,255,.22);border-color:rgba(255,255,255,.75)}}
+#scene{position:fixed;inset:0;background:#000;opacity:0;transition:opacity 1s ease}
+canvas{display:block;width:100%;height:100%}
 </style>
 </head>
 <body>
-  <div id="intro"><button id="open">Open me</button></div>
-  <main id="stage"><img id="photo" src="photo.jpg" alt="A photograph"></main>
-  <canvas id="pixels"></canvas>
+<div id="intro"><button id="open">Open me</button></div>
+<div id="scene"><canvas id="art"></canvas></div>
 <script>
-(() => {
-  const button = document.getElementById('open');
-  const intro = document.getElementById('intro');
-  const stage = document.getElementById('stage');
-  const canvas = document.getElementById('pixels');
-  const ctx = canvas.getContext('2d');
-  const img = new Image();
-  img.src = 'photo.jpg';
-  let started = false;
-
-  function drawPixelReveal() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = window.innerWidth, h = window.innerHeight;
-    canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr);
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    const fit = Math.min(w/img.naturalWidth, h/img.naturalHeight);
-    const iw = img.naturalWidth*fit, ih = img.naturalHeight*fit;
-    const x = (w-iw)/2, y = (h-ih)/2;
-    const start = performance.now(), duration = 4300;
-    function frame(now) {
-      const p = Math.min(1,(now-start)/duration);
-      const eased = 1-Math.pow(1-p,3);
-      const block = Math.max(1, Math.round(38*Math.pow(1-eased,2)));
-      const sw = Math.max(1,Math.ceil(iw/block)), sh = Math.max(1,Math.ceil(ih/block));
-      const buffer = document.createElement('canvas');
-      buffer.width=sw; buffer.height=sh;
-      const bctx=buffer.getContext('2d');
-      bctx.imageSmoothingEnabled=true;
-      bctx.drawImage(img,0,0,sw,sh);
-      ctx.clearRect(0,0,w,h);
-      ctx.imageSmoothingEnabled=false;
-      ctx.drawImage(buffer,0,0,sw,sh,x,y,iw,ih);
-      ctx.imageSmoothingEnabled=true;
-      if (p<1) requestAnimationFrame(frame);
-      else {
-        canvas.style.transition='opacity 1.1s ease';
-        canvas.style.opacity='0';
-        setTimeout(()=>{ canvas.remove(); stage.classList.add('zoom'); },850);
-      }
-    }
-    requestAnimationFrame(frame);
+(()=>{
+ const intro=document.getElementById('intro'),button=document.getElementById('open');
+ const scene=document.getElementById('scene'),canvas=document.getElementById('art');
+ const ctx=canvas.getContext('2d',{alpha:false}),image=new Image();
+ image.src='photo.jpg';
+ let started=false,particles=[],W=0,H=0,D=1,startTime=0;
+ const rand=(a,b)=>a+Math.random()*(b-a),ease=t=>1-Math.pow(1-t,3);
+ function setup(){
+  W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,1.5);
+  canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);
+  const scale=Math.min(W/image.naturalWidth,H/image.naturalHeight);
+  const iw=image.naturalWidth*scale,ih=image.naturalHeight*scale;
+  const ox=(W-iw)/2,oy=(H-ih)/2,step=4.5;
+  const sample=document.createElement('canvas');
+  const sw=Math.max(1,Math.floor(iw/step)),sh=Math.max(1,Math.floor(ih/step));
+  sample.width=sw;sample.height=sh;
+  const sctx=sample.getContext('2d',{willReadFrequently:true});
+  sctx.drawImage(image,0,0,sw,sh);
+  const data=sctx.getImageData(0,0,sw,sh).data;particles=[];
+  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){
+   const i=(y*sw+x)*4,lum=.2126*data[i]+.7152*data[i+1]+.0722*data[i+2];
+   if(lum<34)continue;
+   const b=(lum-25)/230;
+   particles.push({x:rand(-W*.25,W*1.25),y:rand(-H*.25,H*1.25),
+    tx:ox+(x+.5)*iw/sw,ty:oy+(y+.5)*ih/sh,r:.65+b*1.05,
+    a:Math.max(.15,Math.min(.95,b)),delay:rand(0,.28)});
   }
-
-  button.addEventListener('click', () => {
-    if (started) return;
-    started = true;
-    if (!img.complete || !img.naturalWidth) {
-      img.onload = begin;
-    } else begin();
-  });
-  function begin() {
-    intro.style.opacity='0'; intro.style.visibility='hidden';
-    stage.style.opacity='1';
-    drawPixelReveal();
+ }
+ function render(now){
+  const t=(now-startTime)/1000,reveal=Math.min(1,Math.max(0,(t-.15)/5.2));
+  const zoomP=Math.min(1,Math.max(0,(t-6)/5.2)),zoom=1+1.8*ease(zoomP);
+  ctx.setTransform(D,0,0,D,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  ctx.save();const cx=W*.5,cy=H*.47;
+  ctx.translate(cx,cy);ctx.scale(zoom,zoom);ctx.translate(-cx,-cy);
+  for(const dot of particles){
+   const q=ease(Math.min(1,Math.max(0,(reveal-dot.delay)/.72)));
+   const x=dot.x+(dot.tx-dot.x)*q,y=dot.y+(dot.ty-dot.y)*q;
+   ctx.fillStyle=`rgba(245,245,245,${dot.a*Math.min(1,reveal*2.5)})`;
+   ctx.beginPath();ctx.arc(x,y,dot.r,0,Math.PI*2);ctx.fill();
   }
+  ctx.restore();if(t<11.5)requestAnimationFrame(render);
+ }
+ function begin(){
+  setup();intro.style.opacity='0';
+  setTimeout(()=>{intro.style.display='none';scene.style.opacity='1';},900);
+  startTime=performance.now();requestAnimationFrame(render);
+ }
+ button.addEventListener('click',()=>{if(started)return;started=true;
+  if(image.complete&&image.naturalWidth)begin();else image.onload=begin;});
 })();
 </script>
-</body>
-</html>
+</body></html>
