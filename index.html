@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#090909">
+<title>Open me</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#090909; }
+  body { display:grid; place-items:center; font-family: Georgia, "Times New Roman", serif; color:#f5eee7; }
+  #intro { position:absolute; inset:0; display:grid; place-items:center; z-index:2; background:radial-gradient(ellipse at center,#211c1b 0%,#090909 68%); transition:opacity 1s ease, visibility 1s ease; }
+  #open { border:1px solid rgba(255,255,255,.42); color:#f8eee7; background:rgba(255,255,255,.045); padding:17px 34px; border-radius:999px; font:italic 26px Georgia,serif; letter-spacing:.5px; cursor:pointer; box-shadow:0 0 35px rgba(255,255,255,.07); animation:breathe 2.4s ease-in-out infinite; -webkit-tap-highlight-color:transparent; }
+  #open:active { transform:scale(.96); }
+  @keyframes breathe { 0%,100%{box-shadow:0 0 20px rgba(255,255,255,.04)} 50%{box-shadow:0 0 42px rgba(255,255,255,.16)} }
+  #stage { position:absolute; inset:0; display:grid; place-items:center; opacity:0; transition:opacity 1s ease; overflow:hidden; }
+  #photo { display:block; width:min(100vw, 62vh); height:min(100vh, 161.3vw); object-fit:contain; transform:scale(1); transform-origin:50% 50%; }
+  #stage.zoom #photo { animation:zoomIn 4.8s cubic-bezier(.2,.72,.18,1) forwards; }
+  @keyframes zoomIn { from {transform:scale(1)} to {transform:scale(2.25)} }
+  canvas { position:absolute; inset:0; width:100%; height:100%; }
+  @media (max-aspect-ratio: 3/4) { #photo { width:100vw; height:100vh; object-fit:contain; } }
+</style>
+</head>
+<body>
+  <div id="intro"><button id="open">Open me</button></div>
+  <main id="stage"><img id="photo" src="photo.jpg" alt="A photograph"></main>
+  <canvas id="pixels"></canvas>
+<script>
+(() => {
+  const button = document.getElementById('open');
+  const intro = document.getElementById('intro');
+  const stage = document.getElementById('stage');
+  const canvas = document.getElementById('pixels');
+  const ctx = canvas.getContext('2d');
+  const img = new Image();
+  img.src = 'photo.jpg';
+  let started = false;
+
+  function drawPixelReveal() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth, h = window.innerHeight;
+    canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const fit = Math.min(w/img.naturalWidth, h/img.naturalHeight);
+    const iw = img.naturalWidth*fit, ih = img.naturalHeight*fit;
+    const x = (w-iw)/2, y = (h-ih)/2;
+    const start = performance.now(), duration = 4300;
+    function frame(now) {
+      const p = Math.min(1,(now-start)/duration);
+      const eased = 1-Math.pow(1-p,3);
+      const block = Math.max(1, Math.round(38*Math.pow(1-eased,2)));
+      const sw = Math.max(1,Math.ceil(iw/block)), sh = Math.max(1,Math.ceil(ih/block));
+      const buffer = document.createElement('canvas');
+      buffer.width=sw; buffer.height=sh;
+      const bctx=buffer.getContext('2d');
+      bctx.imageSmoothingEnabled=true;
+      bctx.drawImage(img,0,0,sw,sh);
+      ctx.clearRect(0,0,w,h);
+      ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(buffer,0,0,sw,sh,x,y,iw,ih);
+      ctx.imageSmoothingEnabled=true;
+      if (p<1) requestAnimationFrame(frame);
+      else {
+        canvas.style.transition='opacity 1.1s ease';
+        canvas.style.opacity='0';
+        setTimeout(()=>{ canvas.remove(); stage.classList.add('zoom'); },850);
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  button.addEventListener('click', () => {
+    if (started) return;
+    started = true;
+    if (!img.complete || !img.naturalWidth) {
+      img.onload = begin;
+    } else begin();
+  });
+  function begin() {
+    intro.style.opacity='0'; intro.style.visibility='hidden';
+    stage.style.opacity='1';
+    drawPixelReveal();
+  }
+})();
+</script>
+</body>
+</html>
